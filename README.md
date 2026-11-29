@@ -105,7 +105,7 @@ paths, diffs or credentials. Details: [Concepts, privacy and authority](docs/con
 
 ## Part of the Agent Loop toolchain
 
-Each package owns one concern and can be used on its own. [`voku/agent-loop`](https://github.com/voku/agent-loop) composes them into one governed workflow.
+Each package owns one concern and can be used on its own. [`voku/agent-loop`](https://github.com/voku/agent-loop) composes the workflow packages into one governed workflow; agent-decision is not one of them, since agent-loop removed that integration in 0.21.0.
 
 | Package | Owns |
 | --- | --- |
