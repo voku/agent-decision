@@ -2,6 +2,12 @@
 
 This ledger distinguishes a transport contract passing CI from a causal improvement in engineering decisions. It is not a provider benchmark.
 
+## 2026-11-29: experiment retired, agent-loop integration removed
+
+The real-provider experiment ([#4](https://github.com/voku/agent-decision/issues/4)) was retired as not planned. No provider, credential or egress was ever authorized, so the real-provider gate and the paired value experiment were never run. agent-loop then removed its optional integration and its runtime dependency on this package in [agent-loop#1312](https://github.com/voku/agent-loop/pull/1312), because the integration had shipped before any benefit was shown. That integration covered `WorkflowDecisionAdvisor`, `human_decision.recommendation` and `agent-loop decision route`.
+
+**What this means:** the consumer evidence below describes the integration as it was. It is historical and no longer describes a live consumer. Nothing here shows that the decision layer has no value; it was never measured. The package stays a standalone experimental library, and its #4 protocol can be reused if an authorized environment ever exists.
+
 ## 2026-11-15: extracting the bounded decision core
 
 **Owner:** [agent-decision PR #1](https://github.com/voku/agent-decision/pull/1)
