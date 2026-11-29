@@ -2,7 +2,7 @@
 
 A small, **provider-neutral PHP 8.3+** library that returns bounded decision recommendations without taking authority over a workflow.
 
-**State: experimental, not released.** Extracted from [agent-loop PR #1044](https://github.com/voku/agent-loop/pull/1044) and [issue #646](https://github.com/voku/agent-loop/issues/646). Neither localhost tests nor model confidence demonstrate improved engineering decisions.
+**State: experimental, released as 0.1.0; no first-party integration on agent-loop main.** Extracted from [agent-loop PR #1044](https://github.com/voku/agent-loop/pull/1044) and [issue #646](https://github.com/voku/agent-loop/issues/646). agent-loop removed that optional integration in [agent-loop#1312](https://github.com/voku/agent-loop/pull/1312) on main; released agent-loop 0.20.113 still depends on this package. The integration was removed because the real-provider experiment ([#4](https://github.com/voku/agent-decision/issues/4)) was retired without being run. Real-model value is therefore unproven, not disproven. Neither localhost tests nor model confidence demonstrate improved engineering decisions.
 
 ## Responsibility
 

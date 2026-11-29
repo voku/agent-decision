@@ -2,6 +2,12 @@
 
 This ledger distinguishes a transport contract passing CI from a causal improvement in engineering decisions. It is not a provider benchmark.
 
+## 2026-11-29: experiment retired, agent-loop integration removed
+
+The real-provider experiment ([#4](https://github.com/voku/agent-decision/issues/4)) was retired as not planned. No provider, credential or egress was ever authorized, so the real-provider gate and the paired value experiment were never run. agent-loop then removed its optional integration and its runtime dependency on this package in [agent-loop#1312](https://github.com/voku/agent-loop/pull/1312), because the integration had shipped before any benefit was shown. That integration covered `WorkflowDecisionAdvisor`, `human_decision.recommendation` and `agent-loop decision route`.
+
+**What this means:** the consumer evidence below describes the integration as it was. It is historical evidence for the earlier integration: agent-loop main no longer integrates this package, but released agent-loop 0.20.113 still depends on it. Nothing here shows that the decision layer has no value; it was never measured. The package stays a standalone experimental library, and its #4 protocol can be reused if an authorized environment ever exists.
+
 ## 2026-11-15: extracting the bounded decision core
 
 **Owner:** [agent-decision PR #1](https://github.com/voku/agent-decision/pull/1)
@@ -19,7 +25,7 @@ The jobs execute PHPUnit, PHPStan max, PHP-CS-Fixer, Composer validation and a r
 ## Security and ownership lessons
 
 - An explicit `Public` classification is a caller assertion, not a privacy scrubber.
-- Repository-controlled `init.json` is not operator consent to contact a remote host or read credentials. The `agent-loop` integration now requires a separate exact endpoint/token-environment grant from its trusted launcher for automatic human-gate advice.
+- Repository-controlled `init.json` is not operator consent to contact a remote host or read credentials. The former `agent-loop` integration required a separate exact endpoint/token-environment grant from its trusted launcher for automatic human-gate advice.
 - Every provider result must be checked against caller-owned canonical options, finite bounded probabilities and conservative fallback semantics. Advisory signals never approve a Contract or mutate lifecycle state.
 - Response-body bounds require an incremental, deadline-aware read, not a single `stream_get_contents` size check. The PHP HTTP header-opening phase retains a per-operation timeout limitation until a transport with a transaction-wide timeout is chosen.
 - Reuse the actual suggestion in every receipt. Invented candidate IDs or fixed probabilities invalidate experiment integrity.
@@ -27,6 +33,6 @@ The jobs execute PHPUnit, PHPStan max, PHP-CS-Fixer, Composer validation and a r
 
 ## Missing promotion evidence
 
-The experiment still needs at least two preregistered, paired/crossover public tasks on immutable base SHAs with fresh real-agent sessions. Record observed specialist selection, first investigation command, first relevant source owner, validation, correctness, false leads, latency and actual token/cost metrics where available. Mark unavailable measurements as **NOT_OBSERVED**. The default/offline arm must remain independent of the hint.
+If the retired experiment is reopened, it needs at least two preregistered, paired/crossover public tasks on immutable base SHAs with fresh real-agent sessions. Record observed specialist selection, first investigation command, first relevant source owner, validation, correctness, false leads, latency and actual token/cost metrics where available. Mark unavailable measurements as **NOT_OBSERVED**. The default/offline arm must remain independent of the hint.
 
-A stable package release and Composer migration in `agent-loop` also require independent review and separately authorized release/merge. Green simulated CI is not approval.
+Any future stable release or renewed Composer integration in `agent-loop` requires independent review and separately authorized release/merge. Green simulated CI is not approval.
