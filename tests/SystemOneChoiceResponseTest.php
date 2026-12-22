@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace voku\AgentDecision\Tests;
 
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use UnexpectedValueException;
 use voku\AgentDecision\BoundedDecisionAdvisor;
@@ -75,6 +76,18 @@ final class SystemOneChoiceResponseTest extends TestCase
             self::assertSame($candidate, $result->candidateId, $case);
             self::assertSame($probability, $result->answerProbability, $case);
         }
+    }
+
+    /** In its own process, because PHP keeps the pattern that it compiled with pcre.jit on. */
+    #[RunInSeparateProcess]
+    public function testAResponseThatCannotBeCheckedIsRejectedWithItsOwnReason(): void
+    {
+        $answer = self::answer('"choice":"investigator",' . self::PROBABILITIES);
+        $body = '{"meta":"' . str_repeat('\\\\', 800) . '",' . substr($answer, 1);
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '500');
+
+        self::assertRejected('decision model provider response could not be checked for repeated JSON keys.', $body, 'PCRE limit');
     }
 
     public function testRepeatedKeysAreRejectedAnywhereInTheResponse(): void

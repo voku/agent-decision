@@ -257,12 +257,14 @@ final readonly class SystemOneChoiceHttpClient implements DecisionModel
     /**
      * json_decode() keeps only the last of two equal keys, so the values before
      * it would never be validated. Expects JSON that json_decode() accepted.
+     *
+     * @throws UnexpectedValueException when PCRE gives up on the response
      */
     private static function repeatsKey(string $json): bool
     {
         // A string followed by a colon is a key of the innermost open object.
         if (preg_match_all('/[{}]|("(?:[^"\\\\]++|\\\\.)*+")\s*+(:?)/', $json, $tokens, PREG_SET_ORDER) === false) {
-            return true;
+            throw new UnexpectedValueException('decision model provider response could not be checked for repeated JSON keys.');
         }
 
         $openObjects = [];
