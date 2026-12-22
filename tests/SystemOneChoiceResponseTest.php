@@ -78,6 +78,120 @@ final class SystemOneChoiceResponseTest extends TestCase
         }
     }
 
+    public function testProbabilitiesMustAddUpToOneApartFromRounding(): void
+    {
+        foreach ([
+            'rounded to four decimals' => '{"investigator":0.9781,"reviewer":0.0125,"none":0.0093}',
+            'rounded down to two decimals' => '{"investigator":0.34,"reviewer":0.33,"none":0.32}',
+            'rounded up to two decimals' => '{"investigator":0.35,"reviewer":0.33,"none":0.33}',
+            'as low as rounding of three options allows' => '{"investigator":0.41,"reviewer":0.345,"none":0.23}',
+            'as high as rounding of three options allows' => '{"investigator":0.5,"reviewer":0.3,"none":0.215}',
+        ] as $case => $probabilities) {
+            $result = self::respond(self::answer('"choice":"investigator","probabilities":' . $probabilities));
+            self::assertSame(json_decode($probabilities, true)['investigator'], $result->answerProbability, $case . ': the value is not rescaled');
+        }
+
+        foreach ([
+            'too low' => '{"investigator":0.5,"reviewer":0.3,"none":0.184}',
+            'too high' => '{"investigator":0.5,"reviewer":0.3,"none":0.216}',
+            'too high, because 0 cannot stand for less' => '{"investigator":1,"reviewer":0.015,"none":0}',
+            'percentages of one' => '{"investigator":0.08,"reviewer":0.01,"none":0.01}',
+            'independent scores' => '{"investigator":0.9,"reviewer":0.8,"none":0.1}',
+            'all zero' => '{"investigator":0,"reviewer":0,"none":0}',
+        ] as $case => $probabilities) {
+            self::assertRejected(
+                'decision model provider probabilities do not add up to 1.',
+                self::answer('"choice":"investigator","rationale":"Cheaper to undo.","probabilities":' . $probabilities),
+                $case,
+            );
+        }
+    }
+
+    public function testRoundingOfManyOptionsIsAllowedForWhatItCanExplain(): void
+    {
+        $ids = array_map(static fn (int $number): string => 'option' . $number, range(1, 25));
+        $criteria = array_fill_keys($ids, 'One of many options');
+        $respond = static fn (float $first, float $other, float $none): ?float => self::$client->decide('BODY ' . self::answer(
+            '"choice":"option1","probabilities":' . json_encode(['option1' => $first] + array_fill_keys($ids, $other) + ['none' => $none], JSON_THROW_ON_ERROR),
+        ), $criteria, null)->answerProbability;
+
+        self::assertSame(0.38, $respond(0.38, 0.03, 0.03), 'all 26 rounded up, sum 1.13');
+        self::assertSame(0.12, $respond(0.12, 0.03, 0.03), 'all 26 rounded down, sum 0.87');
+        self::assertSame(0.9, $respond(0.9, 0.0, 0.0), '25 small values rounded to 0, sum 0.9');
+        foreach ([[1.0, 0.0, 0.13], [0.8, 0.0, 0.33], [0.39, 0.03, 0.03], [0.86, 0.0, 0.0]] as [$first, $other, $none]) {
+            try {
+                $respond($first, $other, $none);
+                self::fail('Accepted: ' . $first . ', 24 times ' . $other . ', ' . $none);
+            } catch (UnexpectedValueException $exception) {
+                self::assertSame('decision model provider probabilities do not add up to 1.', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testALessProbableChoiceNeedsARationale(): void
+    {
+        $rationale = 'A failure of the reviewer costs €100, one of the investigator €100,000.';
+        $members = '"rationale":' . json_encode($rationale) . ',' . self::PROBABILITIES;
+        $result = self::respond(self::answer('"choice":"reviewer",' . $members));
+        self::assertSame(['reviewer', 0.1, $rationale], [$result->candidateId, $result->answerProbability, $result->rationale]);
+        $result = self::respond(self::answer('"choice":"none",' . $members));
+        self::assertSame([null, null, $rationale], [$result->candidateId, $result->answerProbability, $result->rationale]);
+
+        foreach (['', '"rationale":null,', '"rationale":"",', '"rationale":" \n",', '"rationale":"\u00a0\u200b\f",'] as $empty) {
+            foreach (['reviewer', 'none'] as $choice) {
+                self::assertRejected(
+                    'decision model provider chose a less probable option without a rationale.',
+                    self::answer('"choice":"' . $choice . '",' . $empty . self::PROBABILITIES),
+                    $choice . ' ' . $empty,
+                );
+            }
+            self::assertNull(self::respond(self::answer('"choice":"investigator",' . $empty . self::PROBABILITIES))->rationale, $empty);
+        }
+        self::assertSame('reviewer', self::respond(self::answer('"choice":"reviewer","probabilities":{"investigator":0.4,"reviewer":0.4,"none":0.2}'))->candidateId, 'a tie');
+    }
+
+    public function testInvalidRationaleIsRejected(): void
+    {
+        foreach (['5', 'true', '["text"]', '{"text":"x"}'] as $rationale) {
+            self::assertRejected('decision model provider rationale must be text.', self::answer('"choice":"investigator","rationale":' . $rationale . ',' . self::PROBABILITIES), $rationale);
+        }
+
+        self::assertSame(str_repeat('x', 2000), self::$client->decide('RATIONALE 2000', self::CRITERIA, null)->rationale);
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage('Decision rationale must be nonblank UTF-8 text of at most 2000 bytes.');
+        self::$client->decide('RATIONALE 2001', self::CRITERIA, null);
+    }
+
+    public function testTheReceiptShowsTheRationaleOfALessProbableChoice(): void
+    {
+        $request = static fn (string $rationale, string $choice = 'reviewer'): DecisionRequest => new DecisionRequest(
+            criteria: self::CRITERIA,
+            publicState: 'BODY ' . self::answer('"choice":"' . $choice . '",' . $rationale . self::PROBABILITIES),
+            classification: DataClassification::Public,
+            baselineChoice: 'investigator',
+        );
+        $advisor = new BoundedDecisionAdvisor(self::$client);
+
+        foreach ([[DecisionMode::Assist, 'reviewer'], [DecisionMode::Shadow, 'investigator']] as [$mode, $suggested]) {
+            $receipt = $advisor->advise($request('"rationale":"Cheaper to undo.",'), $mode)->toArray();
+            self::assertSame($suggested, $receipt['suggested_choice']);
+            self::assertSame('reviewer', $receipt['provider_observed_choice']);
+            self::assertSame(0.1, $receipt['provider_probability']);
+            self::assertSame('Cheaper to undo.', $receipt['provider_rationale']);
+
+            foreach (['investigator', 'none'] as $choice) {
+                $receipt = $advisor->advise($request('"rationale":"Cheaper to undo.",', $choice), $mode)->toArray();
+                self::assertSame('investigator', $receipt['suggested_choice'], $choice);
+                self::assertSame('Cheaper to undo.', $receipt['provider_rationale'], $choice);
+            }
+
+            $receipt = $advisor->advise($request(''), $mode)->toArray();
+            self::assertSame('investigator', $receipt['suggested_choice']);
+            self::assertSame('response_schema', $receipt['provider_error']);
+            self::assertNull($receipt['provider_rationale']);
+        }
+    }
+
     /** In its own process, because PHP keeps the pattern that it compiled with pcre.jit on. */
     #[RunInSeparateProcess]
     public function testAResponseThatCannotBeCheckedIsRejectedWithItsOwnReason(): void

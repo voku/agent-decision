@@ -74,6 +74,7 @@ array (
   'provider_observed_choice' => NULL,
   'provider_probability' => NULL,
   'provider_error' => NULL,
+  'provider_rationale' => NULL,
 )
 ```
 

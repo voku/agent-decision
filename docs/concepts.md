@@ -24,7 +24,8 @@ code, customer details, credentials, paths, source diffs, emails, or Recall/Sess
 provider.
 
 For approval-like questions, mark positive actions with `choicesRequiringEvidence`; models that only
-see structural public metadata cannot recommend those actions. Final authority stays in the invoking
+see structural public metadata cannot recommend those actions. The text in `provider_rationale` can still argue for one, also
+with another choice, so never show it as a recommendation. Final authority stays in the invoking
 application and named human.
 
 ## What it does not own
