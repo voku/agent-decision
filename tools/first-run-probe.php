@@ -127,6 +127,11 @@ try {
     );
     $status = !$remote ? 'offline_only' : ($providerReplied ? 'provider_replied' : 'provider_failed');
 
+    $decisionAdvice = $advice->toArray();
+    if ($advice->providerRationale !== null) {
+        // The provider's own text could repeat the fixture or the credential.
+        $decisionAdvice['provider_rationale'] = 'omitted, ' . strlen($advice->providerRationale) . ' bytes';
+    }
     $receipt = [
         'schema_version' => '1.0',
         'kind' => 'decision_connectivity_probe',
@@ -136,7 +141,7 @@ try {
         'classification' => $publicApproved ? 'operator_approved_public' : 'public_fixture',
         'preflight_status' => $status,
         'latency_ms' => $latencyMs,
-        'decision_advice' => $advice->toArray(),
+        'decision_advice' => $decisionAdvice,
         'engineering_outcome_observed' => false,
     ];
     echo json_encode($receipt, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";

@@ -66,6 +66,7 @@ final readonly class BoundedDecisionAdvisor
                     $providerDisposition,
                     $result->candidateId,
                     $result->answerProbability,
+                    providerRationale: $result->rationale,
                 );
             }
 
@@ -77,6 +78,7 @@ final readonly class BoundedDecisionAdvisor
                 $providerDisposition,
                 $result->candidateId,
                 $result->answerProbability,
+                providerRationale: $result->rationale,
             );
         } catch (UnexpectedValueException) {
             return new DecisionAdvice($mode, $baselineDisposition, $baseline, 'deterministic', DecisionDisposition::InvalidResponse, providerError: 'response_schema');

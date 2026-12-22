@@ -19,6 +19,7 @@ final readonly class DecisionAdvice
         public ?string $providerObservedChoice = null,
         public ?float $providerProbability = null,
         public ?string $providerError = null,
+        public ?string $providerRationale = null,
     ) {
     }
 
@@ -34,7 +35,8 @@ final readonly class DecisionAdvice
      *     provider_disposition: string,
      *     provider_observed_choice: string|null,
      *     provider_probability: float|null,
-     *     provider_error: string|null
+     *     provider_error: string|null,
+     *     provider_rationale: string|null
      * }
      */
     public function toArray(): array
@@ -51,6 +53,7 @@ final readonly class DecisionAdvice
             'provider_observed_choice' => $this->providerObservedChoice,
             'provider_probability' => $this->providerProbability,
             'provider_error' => $this->providerError,
+            'provider_rationale' => $this->providerRationale,
         ];
     }
 }

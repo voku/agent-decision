@@ -111,6 +111,39 @@ final class BoundedDecisionAdvisorTest extends TestCase
         }
     }
 
+    public function testTheRationaleOfAnyModelIsBoundedText(): void
+    {
+        foreach (['x', str_repeat('x', 2000), str_repeat('€', 666), "two\nlines"] as $rationale) {
+            $advice = (new BoundedDecisionAdvisor(new FixedDecisionModel('reviewer', 0.1, rationale: $rationale)))->advise(self::request(), DecisionMode::Assist);
+            self::assertSame('reviewer', $advice->suggestedChoice);
+            self::assertSame($rationale, $advice->providerRationale);
+        }
+        foreach (['', " \n", "\u{a0}\u{200b}", str_repeat('x', 2001), str_repeat('€', 667), "caf\xE9"] as $rationale) {
+            $advice = (new BoundedDecisionAdvisor(new FixedDecisionModel('reviewer', 0.1, rationale: $rationale)))->advise(self::request(), DecisionMode::Assist);
+            self::assertSame('response_schema', $advice->providerError);
+            self::assertNull($advice->providerObservedChoice);
+            self::assertNull($advice->providerRationale);
+        }
+    }
+
+    public function testARationaleIsNoEvidenceForAProtectedChoice(): void
+    {
+        $request = new DecisionRequest(
+            criteria: self::options(),
+            publicState: '{"scope_count":1}',
+            classification: DataClassification::Public,
+            baselineChoice: 'investigator',
+            choicesRequiringEvidence: ['reviewer'],
+        );
+        foreach ([DecisionMode::Assist, DecisionMode::Shadow] as $mode) {
+            $advice = (new BoundedDecisionAdvisor(new FixedDecisionModel('reviewer', 0.1, rationale: 'I am sure.')))->advise($request, $mode);
+            self::assertSame('investigator', $advice->suggestedChoice);
+            self::assertSame('insufficient_decision_evidence', $advice->providerError);
+            self::assertNull($advice->providerObservedChoice);
+            self::assertNull($advice->providerRationale);
+        }
+    }
+
     public function testAbstentionNeverOverridesKnownBaseline(): void
     {
         $model = new FixedDecisionModel(null, null);
@@ -150,6 +183,7 @@ final class BoundedDecisionAdvisorTest extends TestCase
             ['none' => 'Reserved'],
             ['' => 'Empty ID'],
             ['invalid space' => 'Bad identifier'],
+            ['1' => 'PHP turns this ID into an integer'],
             ['reviewer' => ''],
         ];
 
@@ -198,6 +232,7 @@ final class FixedDecisionModel implements DecisionModel
         private ?string $choice,
         private ?float $probability,
         private bool $fail = false,
+        private ?string $rationale = null,
     ) {
     }
 
@@ -209,6 +244,6 @@ final class FixedDecisionModel implements DecisionModel
             throw new \RuntimeException('Fixture provider unavailable');
         }
 
-        return new DecisionChoiceResult($this->choice, $this->probability);
+        return new DecisionChoiceResult($this->choice, $this->probability, $this->rationale);
     }
 }

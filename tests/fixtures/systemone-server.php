@@ -53,6 +53,20 @@ if (str_starts_with($state, 'OVERSIZED')) {
     echo str_repeat('X', 65536);
     exit;
 }
+if (str_starts_with($state, 'BODY ')) {
+    echo substr($state, strlen('BODY '));
+    exit;
+}
+if (str_starts_with($state, 'RATIONALE ')) {
+    // Longer than a request may be, so the test names only the number of bytes.
+    echo json_encode(['answers' => ['decision' => [
+        'type' => 'choice',
+        'choice' => 'reviewer',
+        'rationale' => str_repeat('x', (int) substr($state, strlen('RATIONALE '))),
+        'probabilities' => ['investigator' => 0.8, 'reviewer' => 0.1, 'none' => 0.1],
+    ]]], JSON_THROW_ON_ERROR);
+    exit;
+}
 if (str_starts_with($state, 'INVALID')) {
     echo '{"answers":{"decision":{"type":"choice","choice":"invented","probabilities":{}}}}';
     exit;
@@ -79,5 +93,7 @@ echo json_encode([
         'choice' => $choice,
         'probabilities' => $probabilities,
         'confidence' => 0.6,
+        // Repeats what the receipt of the first-run probe must not show.
+        'rationale' => substr($state, 0, 200) . ' ' . $_SERVER['HTTP_AUTHORIZATION'],
     ]],
 ], JSON_THROW_ON_ERROR);

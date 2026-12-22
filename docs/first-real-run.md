@@ -18,7 +18,7 @@ Check the single JSON receipt: `preflight_status=offline_only`, `engineering_out
 
 Review `experiments/public-fixtures/specialist-routing.json`, including the complete `public_state` and every candidate description. It is synthetic public metadata, **not** a private work task. `classification=public` is an operator assertion, not a redaction system. Never put task Contracts, internal source, paths, credentials, customer data, emails, or private Recall/Session context in a fixture.
 
-Use a provider endpoint that accepts `POST /v1/systemone`, the bounded choice protocol (including the `none` abstention option and the complete probability map). The adapter requires HTTPS, except explicitly permitted numeric `127.0.0.1` for local tests. Corporate certificate roots must be configured correctly; do not disable TLS verification. An operator must enforce DNS/egress restrictions because this adapter cannot guarantee them.
+Use a provider endpoint that accepts `POST /v1/systemone`, the bounded choice protocol (including the `none` abstention option and the complete probability map, which has to add up to 1 apart from rounding). A choice that is not the most probable option needs a `rationale`, see [`docs/architecture.md`](architecture.md). The adapter requires HTTPS, except explicitly permitted numeric `127.0.0.1` for local tests. Corporate certificate roots must be configured correctly; do not disable TLS verification. An operator must enforce DNS/egress restrictions because this adapter cannot guarantee them.
 
 Set environment variables in the **trusted local process** (never in the repo, task file, CLI argument, or CI logs):
 
@@ -32,7 +32,7 @@ php tools/first-run-probe.php --mode=assist --public-approved > assist.json
 
 Do **not** use `--allow-loopback` for the real provider. Exit code `1` means preflight/configuration failed. Exit code `2` means the provider failed or returned an unusable choice, even if the library preserved the baseline. A zero exit code in `shadow`/`assist` means only that the provider returned valid bounded advice or abstained. Neither mode runs an agent or proves a useful decision.
 
-Compare `fixture_sha256`, `provider_disposition`, `provider_observed_choice`, `suggested_choice`, and `latency_ms`. Both remote runs must refer to the exact same fixture hash. `shadow` must keep the baseline; `assist` may return a different **advisory-only** choice. Probe output intentionally excludes the raw fixture, URL and credentials. Preserve only reviewed, sanitized receipts.
+Compare `fixture_sha256`, `provider_disposition`, `provider_observed_choice`, `suggested_choice`, and `latency_ms`. Both remote runs must refer to the exact same fixture hash. `shadow` must keep the baseline; `assist` may return a different **advisory-only** choice. Probe output intentionally excludes the raw fixture, URL and credentials. Of a provider's rationale it shows only the length, because that text could repeat them. Preserve only reviewed, sanitized receipts.
 
 ## 3. Actual matched agent run (separate step)
 

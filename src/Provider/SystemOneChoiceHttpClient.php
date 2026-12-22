@@ -198,6 +198,9 @@ final readonly class SystemOneChoiceHttpClient implements DecisionModel
         if (!is_array($responseDocument)) {
             throw new UnexpectedValueException('decision model provider response is not an object.');
         }
+        if (self::repeatsKey($body)) {
+            throw new UnexpectedValueException('decision model provider response repeats a JSON key.');
+        }
 
         $answers = $responseDocument['answers'] ?? null;
         if (!is_array($answers)) {
@@ -217,6 +220,9 @@ final readonly class SystemOneChoiceHttpClient implements DecisionModel
             throw new UnexpectedValueException('decision model provider returned stale candidate probabilities.');
         }
         $selectedProbability = null;
+        $lowestSum = 0.0;
+        $highestSum = 0.0;
+        $highestProbability = 0.0;
         foreach ($allowed as $id => $description) {
             $probability = $probabilities[$id] ?? null;
             if (!is_float($probability) && !is_int($probability)) {
@@ -225,12 +231,33 @@ final readonly class SystemOneChoiceHttpClient implements DecisionModel
             if (!is_finite((float) $probability) || $probability < 0 || $probability > 1) {
                 throw new UnexpectedValueException('decision model provider returned invalid candidate probability.');
             }
+            // Providers round every value. Rounding to two decimals moves it by at most 0.005; no true value is below 0.
+            $lowestSum += max(0.0, (float) $probability - 0.005);
+            $highestSum += (float) $probability + 0.005;
+            $highestProbability = max($highestProbability, (float) $probability);
             if ($id === $choice) {
                 $selectedProbability = (float) $probability;
             }
         }
+        // A valid sum can therefore be 0.9999. If no distribution can lie behind the rounded values, the response is
+        // malformed. The values are never rescaled.
+        if ($lowestSum > 1.0 + 1e-9 || $highestSum < 1.0 - 1e-9) {
+            throw new UnexpectedValueException('decision model provider probabilities do not add up to 1.');
+        }
         if ($selectedProbability === null) {
             throw new UnexpectedValueException('decision model provider selection missing a probability.');
+        }
+        $rationale = $answer['rationale'] ?? null;
+        if ($rationale !== null && !is_string($rationale)) {
+            throw new UnexpectedValueException('decision model provider rationale must be text.');
+        }
+        if ($rationale !== null && preg_match(DecisionChoiceResult::NONBLANK_TEXT, $rationale) !== 1) {
+            $rationale = null;
+        }
+        // The most probable option is not always the best one, for example if its failure costs more. Whether the
+        // rationale is right is for the caller to judge, but without one the choice contradicts its own evidence.
+        if ($selectedProbability < $highestProbability && $rationale === null) {
+            throw new UnexpectedValueException('decision model provider chose a less probable option without a rationale.');
         }
         // Provider answer confidence and option probability are distinct
         // signals. Validate both independently; never equate them.
@@ -248,6 +275,40 @@ final readonly class SystemOneChoiceHttpClient implements DecisionModel
         return new DecisionChoiceResult(
             $choice === 'none' ? null : $choice,
             $choice === 'none' ? null : $selectedProbability,
+            $rationale,
         );
+    }
+
+    /**
+     * json_decode() keeps only the last of two equal keys, so the values before
+     * it would never be validated. Expects JSON that json_decode() accepted.
+     *
+     * @throws UnexpectedValueException when PCRE gives up on the response
+     */
+    private static function repeatsKey(string $json): bool
+    {
+        // A string followed by a colon is a key of the innermost open object.
+        if (preg_match_all('/[{}]|("(?:[^"\\\\]++|\\\\.)*+")\s*+(:?)/', $json, $tokens, PREG_SET_ORDER) === false) {
+            throw new UnexpectedValueException('decision model provider response could not be checked for repeated JSON keys.');
+        }
+
+        $openObjects = [];
+        foreach ($tokens as $token) {
+            if ($token[0] === '{') {
+                $openObjects[] = [];
+            } elseif ($token[0] === '}') {
+                array_pop($openObjects);
+            } elseif (($token[2] ?? '') === ':') {
+                // Decode the key, because "\u0061" and "a" are the same key.
+                $key = json_decode($token[1] ?? '');
+                $object = count($openObjects) - 1;
+                if (!is_string($key) || isset($openObjects[$object][$key])) {
+                    return true;
+                }
+                $openObjects[$object][$key] = true;
+            }
+        }
+
+        return false;
     }
 }
