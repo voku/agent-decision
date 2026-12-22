@@ -150,6 +150,7 @@ final class BoundedDecisionAdvisorTest extends TestCase
             ['none' => 'Reserved'],
             ['' => 'Empty ID'],
             ['invalid space' => 'Bad identifier'],
+            ['1' => 'PHP turns this ID into an integer'],
             ['reviewer' => ''],
         ];
 

@@ -53,6 +53,10 @@ if (str_starts_with($state, 'OVERSIZED')) {
     echo str_repeat('X', 65536);
     exit;
 }
+if (str_starts_with($state, 'BODY ')) {
+    echo substr($state, strlen('BODY '));
+    exit;
+}
 if (str_starts_with($state, 'INVALID')) {
     echo '{"answers":{"decision":{"type":"choice","choice":"invented","probabilities":{}}}}';
     exit;

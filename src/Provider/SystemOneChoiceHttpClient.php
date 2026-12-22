@@ -198,6 +198,9 @@ final readonly class SystemOneChoiceHttpClient implements DecisionModel
         if (!is_array($responseDocument)) {
             throw new UnexpectedValueException('decision model provider response is not an object.');
         }
+        if (self::repeatsKey($body)) {
+            throw new UnexpectedValueException('decision model provider response repeats a JSON key.');
+        }
 
         $answers = $responseDocument['answers'] ?? null;
         if (!is_array($answers)) {
@@ -249,5 +252,36 @@ final readonly class SystemOneChoiceHttpClient implements DecisionModel
             $choice === 'none' ? null : $choice,
             $choice === 'none' ? null : $selectedProbability,
         );
+    }
+
+    /**
+     * json_decode() keeps only the last of two equal keys, so the values before
+     * it would never be validated. Expects JSON that json_decode() accepted.
+     */
+    private static function repeatsKey(string $json): bool
+    {
+        // A string followed by a colon is a key of the innermost open object.
+        if (preg_match_all('/[{}]|("(?:[^"\\\\]++|\\\\.)*+")\s*+(:?)/', $json, $tokens, PREG_SET_ORDER) === false) {
+            return true;
+        }
+
+        $openObjects = [];
+        foreach ($tokens as $token) {
+            if ($token[0] === '{') {
+                $openObjects[] = [];
+            } elseif ($token[0] === '}') {
+                array_pop($openObjects);
+            } elseif (($token[2] ?? '') === ':') {
+                // Decode the key, because "\u0061" and "a" are the same key.
+                $key = json_decode($token[1] ?? '');
+                $object = count($openObjects) - 1;
+                if (!is_string($key) || isset($openObjects[$object][$key])) {
+                    return true;
+                }
+                $openObjects[$object][$key] = true;
+            }
+        }
+
+        return false;
     }
 }

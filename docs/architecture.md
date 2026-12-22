@@ -17,7 +17,7 @@ agent-loop (caller)
 
 Modes: `off` (no remote call), `rules` (caller baseline only), `shadow` (observe but do not override), `assist` (allow bounded non-authoritative hint).
 
-Caller requirements: canonical choices; explicit public-data classification; evidence-protected positive actions (approve, acknowledge, accept risk, supersede, persist Learning); human approval when required. Provider output is untrusted. Unknown IDs, stale sets, non-finite and out-of-range probabilities cannot become hints. Timeouts or errors retain the caller's baseline.
+Caller requirements: canonical choices; explicit public-data classification; evidence-protected positive actions (approve, acknowledge, accept risk, supersede, persist Learning); human approval when required. Provider output is untrusted. Unknown IDs, stale sets, non-finite and out-of-range probabilities cannot become hints. The HTTP adapter also refuses a response in which any object repeats a key, because PHP would keep only the last value. It does not check that the probabilities add up to 1 or that the choice is the most probable option; `provider_probability` in the receipt is the provider's own value for its choice. Timeouts or errors retain the caller's baseline.
 
 An explicitly configured URL is a **privileged operator setting**, not an arbitrary value from end users or model output. The HTTP adapter requires HTTPS except opt-in numeric loopback for deterministic tests. An operator must separately restrict outbound networking: this transport does not implement a complete DNS-rebinding or egress policy.
 
