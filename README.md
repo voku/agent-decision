@@ -1,6 +1,6 @@
 # agent-decision
 
-> **Status: experimental, released as 0.1.0. agent-loop no longer integrates it.**
+> **Status: experimental, latest release 0.2.0. agent-loop no longer integrates it.**
 > Extracted from [agent-loop PR #1044](https://github.com/voku/agent-loop/pull/1044) and
 > [issue #646](https://github.com/voku/agent-loop/issues/646). agent-loop removed that optional
 > integration and its dependency on this package in 0.21.0
